@@ -1,12 +1,12 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { FlatCompat } from "@eslint/eslintrc";
 
-const __filename = fileURLToPath(import.meta.url);
-const dirname = dirname(filename);
+const currentFile = fileURLToPath(import.meta.url);
+const currentDirectory = path.dirname(currentFile);
 
 const compat = new FlatCompat({
-  baseDirectory: __dirname,
+  baseDirectory: currentDirectory,
 });
 
 const eslintConfig = [
@@ -20,9 +20,9 @@ const eslintConfig = [
       "node_modules/**",
       "out/**",
       "build/**",
-      "next-env.d.ts",
-    ],
-  },
+      "next-env.d.ts"
+    ]
+  }
 ];
 
 export default eslintConfig;

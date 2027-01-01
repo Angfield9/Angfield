@@ -34,7 +34,7 @@ Requirements: Node.js 20.9+ and npm.
 
 ```bash
 cp .env.example .env.local
-npm install
+npm ci
 npm run typecheck
 npm run lint
 npm run build
@@ -44,7 +44,12 @@ npm run dev
 ## Supabase setup
 
 1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the SQL editor on a fresh project. For an existing project, run the original schema if not already applied, then `supabase/security-hardening.sql`, then migrations in timestamp order. Do not rerun an incompatible schema blindly on a live database; take a backup first.
+2. In the SQL editor, run these files in this order:
+   1. `supabase/schema.sql` (fresh projects only; it cannot be run twice)
+   2. `supabase/security-hardening.sql`
+   3. every file in `supabase/migrations/`, in date order
+
+   All of them are needed on a fresh project too. `schema.sql` on its own does not enforce MFA in the database, and without the last migration Supabase refuses visitors access to the tables. For an existing project, take a backup first and skip `schema.sql`. If you re-run `security-hardening.sql` later, run the migrations again after it.
 3. Create the owner user through Supabase Auth, then insert their UUID into `public.admin_users` using the SQL editor.
 4. Keep public sign-ups disabled. Enable TOTP MFA and require AAL2 for admin routes.
 5. Set the project URL and anon/publishable key in Vercel environment variables. Never expose a service-role key in a `NEXT_PUBLIC_*` variable.
@@ -54,11 +59,12 @@ Required environment variables are listed in `.env.example`.
 
 ## CMS capabilities
 
-- Products: create, edit, publish/unpublish, delete, set display order, upload a main image.
+- Products: create, edit, publish/unpublish, delete, set category, brand, price and specifications, set display order, upload a main image and gallery. Set the currency shown before prices in Settings.
 - Projects: create, edit, publish/unpublish, delete, upload cover and gallery images.
-- Pages: create, edit SEO metadata, publish/unpublish, set navigation order and delete.
+- Pages: create, edit SEO metadata, publish/unpublish, set navigation order and delete. Each page has sections, and each section has items with an image, text and optional link.
 - Settings: edit company identity/contact details and upload a logo.
-- Messages: view and manage contact submissions (owner-only).
+- Messages: view contact submissions, mark them read or unread, and delete them after re-entering the owner password.
+- Audit log: the latest 200 recorded content and enquiry changes (read-only).
 
 All browser writes use the Supabase anon key and are constrained by RLS. Admin components are not a security boundary; the database policies and server-side `requireAdmin()` check are authoritative. Uploads are restricted to image types and size limits in the UI and Storage bucket policies.
 
@@ -74,8 +80,4 @@ All browser writes use the Supabase anon key and are constrained by RLS. Admin c
 
 ## Important limitations
 
-The standalone SPCK preview is local-only and does not share data with Supabase. The current page editor manages page records and SEO/navigation metadata; rich section/block editing is a separate CMS enhancement. Project/product public presentation components should be wired to the new records as part of the final visual integration before launch. Review the deployed build and test the full owner workflow before announcing the site.
-
-
-### Enquiry security
-Enquiry deletion is handled by server actions, not client-side delete calls. The sole allow-listed owner must pass server-side identity and MFA checks and re-enter the account password; bulk clear additionally requires the exact confirmation phrase. Database RLS is the final access-control layer and database triggers record CMS mutations. The application cannot add or promote admin users: manage the owner allow-list only through the Supabase SQL editor. Public enquiry inserts are restricted to name, phone, email and message columns; the database owns read-state and timestamps. Apply `supabase/security-hardening.sql` and then all timestamped migrations in order.
+The standalone SPCK preview is local-only and does not share data with Supabase. The product editor has no field for the features list, and the built-in homepage banner text is set in `src/app/page.tsx` unless the Home page has a visible "hero" section, which replaces it. Review the deployed build and test the full owner workflow before announcing the site.

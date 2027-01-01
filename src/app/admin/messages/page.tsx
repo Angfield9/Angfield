@@ -4,7 +4,7 @@ import { clearAllEnquiries, deleteEnquiry, markEnquiryRead } from "./actions";
 export const dynamic = "force-dynamic";
 
 const notices: Record<string, string> = {
-  updated: "Enquiry marked as read.", deleted: "Enquiry deleted.", cleared: "All enquiries were cleared.",
+  updated: "Enquiry updated.", deleted: "Enquiry deleted.", cleared: "All enquiries were cleared.",
   "reauth-failed": "Password verification failed. No enquiries were deleted.",
   "confirmation-failed": "The confirmation phrase did not match. Nothing was deleted.",
   error: "The operation could not be completed. Please try again.", invalid: "The request was invalid.",
@@ -33,7 +33,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
         <div className="enquiry-card-top"><div className="enquiry-person"><span className="avatar">{item.name.trim().slice(0,1).toUpperCase()}</span><div><h3>{item.name}</h3><span className="enquiry-date">{new Date(item.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span></div></div><span className={`enquiry-badge ${item.is_read ? "read" : "unread"}`}>{item.is_read ? "Read" : "New enquiry"}</span></div>
         <div className="enquiry-contact"><a href={`tel:${item.phone}`}>{item.phone}</a>{item.email && <a href={`mailto:${item.email}`}>{item.email}</a>}</div>
         <p className="enquiry-message">{item.message}</p>
-        <div className="enquiry-actions">{!item.is_read && <form action={markEnquiryRead}><input type="hidden" name="id" value={item.id}/><button className="btn-secondary" type="submit">Mark as read</button></form>}<details className="delete-one"><summary>Delete enquiry</summary><form action={deleteEnquiry}><input type="hidden" name="id" value={item.id}/><label>Confirm with owner password<input name="password" type="password" autoComplete="current-password" required/></label><button className="btn-danger" type="submit">Verify and delete</button></form></details></div>
+        <div className="enquiry-actions"><form action={markEnquiryRead}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="read" value={String(!item.is_read)}/><button className="btn-secondary" type="submit">{item.is_read ? "Mark as unread" : "Mark as read"}</button></form><details className="delete-one"><summary>Delete enquiry</summary><form action={deleteEnquiry}><input type="hidden" name="id" value={item.id}/><label>Confirm with owner password<input name="password" type="password" autoComplete="current-password" required/></label><button className="btn-danger" type="submit">Verify and delete</button></form></details></div>
       </article>)}
     </section>
     <p className="enquiry-security-note">Protected area · Server-side owner allowlist and MFA checks · Password re-verification required for deletion.</p>

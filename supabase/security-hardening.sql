@@ -32,7 +32,7 @@ drop policy if exists "admins manage admin allowlist" on public.admin_users;
 
 -- Public settings are restricted to explicitly public keys. Never store secrets here.
 create policy settings_public_read on public.settings for select to anon, authenticated
- using (key in ('company_name','whatsapp','phone','email','address','footer_text','primary_color','accent_color','logo_url','social_links','business_hours','project_display_count'));
+ using (key in ('company_name','whatsapp','phone','email','address','footer_text','primary_color','accent_color','logo_url','social_links','business_hours','project_display_count','currency'));
 create policy settings_admin_manage on public.settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy pages_public_read on public.pages for select to anon, authenticated using (is_published or public.is_admin());
 create policy pages_admin_manage on public.pages for all to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -60,6 +60,10 @@ drop policy if exists "public read site media" on storage.objects;
 drop policy if exists "admin upload site media" on storage.objects;
 drop policy if exists "admin update site media" on storage.objects;
 drop policy if exists "admin delete site media" on storage.objects;
+drop policy if exists site_media_public_read on storage.objects;
+drop policy if exists site_media_admin_insert on storage.objects;
+drop policy if exists site_media_admin_update on storage.objects;
+drop policy if exists site_media_admin_delete on storage.objects;
 create policy site_media_public_read on storage.objects for select to anon, authenticated using (bucket_id='site-media');
 create policy site_media_admin_insert on storage.objects for insert to authenticated with check (bucket_id='site-media' and public.is_admin() and (storage.foldername(name))[1] = auth.uid()::text);
 create policy site_media_admin_update on storage.objects for update to authenticated using (bucket_id='site-media' and public.is_admin() and (storage.foldername(name))[1] = auth.uid()::text) with check (bucket_id='site-media' and public.is_admin() and (storage.foldername(name))[1] = auth.uid()::text);

@@ -1,13 +1,49 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/site-shell";
+import { PageSections } from "@/components/page-sections";
+import { ProjectGrid } from "@/components/project-grid";
+import { getPage, pageMetadata } from "@/lib/pages";
+import { getPriceFormatter } from "@/lib/price";
 import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
-export default async function Home(){const db=await createClient();
- const {data:page}=await db.from("pages").select("*,sections(*,items(*))").eq("slug","").eq("is_published",true).maybeSingle();
- const [{data:projects},{data:projectSetting}]=await Promise.all([db.from("projects").select("id,title,slug,category,location,summary,cover_image").eq("is_published",true).order("sort_order").limit(24),db.from("settings").select("value").eq("key","project_display_count").maybeSingle()]);const projectCount=Math.min(24,Math.max(1,Number(projectSetting?.value)||4));
- const {data:featured}=await db.from("products").select("*").eq("is_published",true).eq("is_featured",true).order("sort_order").limit(8);
- const visibleSections=(page?.sections||[]).filter((s:any)=>s.is_visible).sort((a:any,b:any)=>a.sort_order-b.sort_order);
- const hasCmsHero=visibleSections.some((s:any)=>s.type==="hero");
- return <SiteShell><main>{!hasCmsHero&&<section className="hero"><div className="container"><span className="eyebrow">Surveying • Geomatics • Geospatial</span><h1>Precision data. Better decisions.</h1><p>Explore professional surveying and geospatial services, equipment and project capabilities.</p><Link className="btn" href="/contact">Talk to our team</Link></div></section>}{visibleSections.map((s:any)=><section className="section" key={s.id}><div className="container"><span className="eyebrow">{s.type}</span><h2>{s.title}</h2><p className="muted">{s.subtitle}</p><p>{s.content}</p>{s.image_url&&<img src={s.image_url} alt={s.title||"Section image"} className="product-img"/>}<div className="grid cols" style={{gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))"}}>{(s.items||[]).filter((i:any)=>i.is_visible).sort((a:any,b:any)=>a.sort_order-b.sort_order).map((i:any)=><article className="card" key={i.id}>{i.image_url&&<img className="product-img" src={i.image_url} alt={i.title}/>}<div style={{padding:18}}><h3>{i.title}</h3><p>{i.description}</p></div></article>)}</div></div></section>)}
- <section id="projects" className="section"><div className="container"><h2>Our Work</h2><p className="muted">Selected surveying and geospatial projects.</p><div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))"}}>{(projects||[]).slice(0,projectCount).map((p:any)=><Link className="card" href={`/projects/${p.slug}`} key={p.id}>{p.cover_image&&<img className="product-img" src={p.cover_image} alt={p.title}/>}<div style={{padding:18}}><h3>{p.title}</h3><p className="muted">{p.location} · {p.category}</p><p>{p.summary}</p><b>View project →</b></div></Link>)}</div></div></section>
- <section className="section"><div className="container"><h2>Featured Products</h2><div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))"}}>{(featured||[]).map((p:any)=><Link className="card" href={`/products/${p.slug}`} key={p.id}>{p.main_image&&<img className="product-img" src={p.main_image} alt={p.name}/>}<div style={{padding:18}}><h3>{p.name}</h3><p className="muted">{p.short_description}</p><b>{p.show_price&&p.price!=null?String(p.price):"Request Price"}</b></div></Link>)}</div></div></section></main></SiteShell>}
+export const generateMetadata = () => pageMetadata("");
+
+export default async function Home() {
+  const db = await createClient();
+  const [page, price, { data: projectSetting }, { data: featured }] = await Promise.all([
+    getPage(""),
+    getPriceFormatter(),
+    db.from("settings").select("value").eq("key", "project_display_count").maybeSingle(),
+    db.from("products").select("*").eq("is_published", true).eq("is_featured", true).order("sort_order").limit(8),
+  ]);
+  const projectCount = Math.min(24, Math.max(1, Math.floor(Number(projectSetting?.value)) || 4));
+  // A visible "hero" section added in the admin area replaces the built-in banner.
+  const hasCmsHero = !!page?.sections?.some((s: { type: string; is_visible: boolean }) => s.type === "hero" && s.is_visible);
+  return <SiteShell><main>
+    {!hasCmsHero && <section className="hero"><div className="container">
+      <span className="eyebrow">Surveying • Geomatics • Geospatial</span>
+      <h1>Precision data. Better decisions.</h1>
+      <p>Explore professional surveying and geospatial services, equipment and project capabilities.</p>
+      <Link className="btn" href="/contact">Talk to our team</Link>
+    </div></section>}
+    <PageSections sections={page?.sections} />
+    <section id="projects" className="section"><div className="container">
+      <h2>Our Work</h2>
+      <p className="muted">Selected surveying and geospatial projects.</p>
+      <ProjectGrid limit={projectCount} />
+    </div></section>
+    {!!featured?.length && <section className="section"><div className="container">
+      <h2>Featured Products</h2>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))" }}>
+        {featured.map(p => <Link className="card" href={`/products/${p.slug}`} key={p.id}>
+          {p.main_image && <img className="product-img" src={p.main_image} alt={p.name} />}
+          <div style={{ padding: 18 }}>
+            <h3>{p.name}</h3>
+            <p className="muted">{p.short_description}</p>
+            <b>{price(p)}</b>
+          </div>
+        </Link>)}
+      </div>
+    </div></section>}
+  </main></SiteShell>;
+}

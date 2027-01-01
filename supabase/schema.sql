@@ -104,7 +104,7 @@ alter table public.messages enable row level security;
 create policy "admin read own allowlist row" on public.admin_users for select to authenticated using (user_id = auth.uid());
 revoke insert, update, delete, truncate, references, trigger on public.admin_users from anon, authenticated;
 grant select on public.admin_users to authenticated;
-create policy "public read settings" on public.settings for select to anon,authenticated using (key in ('company_name','whatsapp','phone','email','address','footer_text','primary_color','accent_color','logo_url','social_links','business_hours','project_display_count'));
+create policy "public read settings" on public.settings for select to anon,authenticated using (key in ('company_name','whatsapp','phone','email','address','footer_text','primary_color','accent_color','logo_url','social_links','business_hours','project_display_count','currency'));
 create policy "admins manage settings" on public.settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "public read published pages" on public.pages for select to anon,authenticated using (is_published or public.is_admin());
 create policy "admins manage pages" on public.pages for all to authenticated using (public.is_admin()) with check (public.is_admin());

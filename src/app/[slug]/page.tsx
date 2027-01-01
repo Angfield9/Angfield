@@ -1,7 +1,19 @@
-import {notFound} from "next/navigation";
-import {createClient} from "@/lib/supabase/server";
-import {SiteShell} from "@/components/site-shell";
+import { notFound } from "next/navigation";
+import { SiteShell } from "@/components/site-shell";
+import { PageSections } from "@/components/page-sections";
+import { ProjectGrid } from "@/components/project-grid";
+import { getPage, pageMetadata } from "@/lib/pages";
 export const dynamic = "force-dynamic";
-export default async function DynamicPage({params}:{params:Promise<{slug:string}>}){const {slug}=await params;const db=await createClient();
- const {data:page}=await db.from("pages").select("*,sections(*,items(*))").eq("slug",slug).eq("is_published",true).maybeSingle();if(!page)notFound();
- return <SiteShell><section className="hero"><div className="container"><span className="eyebrow"> {page.title} </span><h1>{page.title}</h1></div></section>{(page.sections||[]).filter((s:any)=>s.is_visible).sort((a:any,b:any)=>a.sort_order-b.sort_order).map((s:any)=><section className="section" key={s.id}><div className="container"><h2>{s.title}</h2><p className="muted">{s.subtitle}</p><p>{s.content}</p>{s.image_url&&<img src={s.image_url} alt={s.title||"Section image"} className="product-img"/>}<div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))"}}>{(s.items||[]).filter((i:any)=>i.is_visible).sort((a:any,b:any)=>a.sort_order-b.sort_order).map((i:any)=><article className="card" key={i.id}>{i.image_url&&<img className="product-img" src={i.image_url} alt={i.title}/>}<div style={{padding:18}}><h3>{i.title}</h3><p>{i.description}</p></div></article>)}</div></div></section>)}</SiteShell>}
+type Props = { params: Promise<{ slug: string }> };
+export async function generateMetadata({ params }: Props) { return pageMetadata((await params).slug); }
+
+export default async function DynamicPage({ params }: Props) {
+  const { slug } = await params;
+  const page = await getPage(slug);
+  if (!page) notFound();
+  return <SiteShell><main>
+    <section className="hero"><div className="container"><h1>{page.title}</h1></div></section>
+    <PageSections sections={page.sections} />
+    {slug === "projects" && <section className="section"><div className="container"><ProjectGrid /></div></section>}
+  </main></SiteShell>;
+}

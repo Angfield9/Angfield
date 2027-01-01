@@ -11,7 +11,7 @@ export default async function AuditLogPage() {
     .order("occurred_at", { ascending: false }).limit(200);
   if (error) throw new Error("Unable to load the audit log. Confirm that the security migration has been applied.");
   const rows = (data || []) as AuditRow[];
-  return <section className="cms-stack">
+  return <section>
     <header><span className="eyebrow">SECURITY / ACTIVITY RECORD</span><h1>Audit log</h1><p className="muted">Latest 200 database-recorded changes. The application account can read this log but cannot edit or delete it.</p></header>
     <div className="card" style={{ overflowX: "auto", padding: 16 }}>
       {rows.length === 0 ? <p>No recorded activity yet.</p> : <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 680 }}>

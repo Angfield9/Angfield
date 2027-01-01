@@ -69,12 +69,12 @@ export default function SectionItemManager({ sectionId, sectionTitle }: { sectio
     else { setMessage("Item deleted."); await load(); }
   }
 
-  return <div className="cms-stack" style={{ marginTop: 18 }}>
+  return <div style={{ marginTop: 18 }}>
     <h3>Content items · {sectionTitle}</h3>
     <form className="cms-form" onSubmit={save}>
       <label className="label">Item title<input className="field" required maxLength={160} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
       <label className="label">Description<textarea className="field" rows={3} maxLength={3000} value={draft.description || ""} onChange={e => setDraft(v => ({ ...v, description: e.target.value }))} /></label>
-      <label className="label">Image<input className="field" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void upload(e.target.files?.[0])} /></label>
+      <label className="label">Image<input className="field" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
       {draft.image_url && <img src={draft.image_url} alt="Item preview" style={{ maxWidth: 160, borderRadius: 10 }} />}
       <label className="label">Link (optional)<input className="field" type="url" maxLength={2048} value={draft.link || ""} onChange={e => setDraft(v => ({ ...v, link: e.target.value }))} placeholder="https://…" /></label>
       <div className="cms-row">

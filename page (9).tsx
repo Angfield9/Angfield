@@ -1,3 +1,0 @@
-import {requireAdmin} from "@/lib/admin";
-import SecuritySetup from "./security-setup";
-export default async function AdminSecurity(){const {supabase}=await requireAdmin(false);const {data}=await supabase.auth.mfa.listFactors();const factor=(data?.totp||[]).find(f=>f.status==="verified");return <><h1>Account security</h1><p className="muted">Verify your authenticator to continue. Multi-factor authentication is required for every CMS session.</p><div className="card" style={{padding:22}}><p><b>MFA status:</b> {factor?"Authenticator enrolled":"Setup required"}</p><SecuritySetup factorId={factor?.id||null}/></div></>}

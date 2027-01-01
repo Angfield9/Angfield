@@ -29,7 +29,7 @@ export async function markEnquiryRead(formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get("id"));
   if (!id.success) redirect("/admin/messages?status=invalid");
   const { supabase } = await requireAdmin(true);
-  const { error } = await supabase.from("messages").update({ is_read: true }).eq("id", id.data);
+  const { error } = await supabase.from("messages").update({ is_read: formData.get("read") !== "false" }).eq("id", id.data);
   if (error) redirect("/admin/messages?status=error");
   revalidatePath("/admin/messages");
   redirect("/admin/messages?status=updated");

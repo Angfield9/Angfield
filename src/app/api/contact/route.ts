@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   // Use the Host header: behind a proxy, req.url can carry an internal host name.
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
   const origin = req.headers.get("origin");
-  if (origin && (!URL.canParse(origin) || new URL(origin).host !== host)) return fail("Invalid request origin.", 403);
+  if (!origin || (!URL.canParse(origin) || new URL(origin).host !== host)) return fail("Invalid request origin.", 403);
   if (Number(req.headers.get("content-length") || 0) > 20000) return fail("Form is too large.", 413);
 
   let form: FormData;
@@ -31,7 +31,8 @@ export async function POST(req: NextRequest) {
   if (verdict.success !== true || verdict.hostname !== host.replace(/:\d+$/, "")) return fail("Verification failed.", 400);
 
   const db = await createClient();
-  const { error } = await db.from("messages").insert({ name: data.name, phone: data.phone, email: data.email || null, message: data.message });
+  const { error } = await db.from("messages").insert({ name: data.name, phone: data.phone, email: data.email || null, service: data.service || null, message: data.message });
+  if (error?.code === "PT429") return fail("We are receiving a lot of messages right now. Please try again in ten minutes, or call us.", 429);
   if (error) return fail("Could not save message.", 500);
   return NextResponse.json({ ok: true });
 }

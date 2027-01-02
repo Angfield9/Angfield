@@ -1,7 +1,62 @@
-import {notFound} from "next/navigation";import {createClient} from "@/lib/supabase/server";import {SiteShell} from "@/components/site-shell";import {getPricing} from "@/lib/price";import {Price} from "@/components/price";import {CurrencyPicker} from "@/components/currency-picker";import {whatsappNumber} from "@/lib/phone";import {toSpecifications} from "@/lib/specifications";
+import { cache } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Crosshair } from "lucide-react";
+import { CurrencyPicker } from "@/components/currency-picker";
+import { Price } from "@/components/price";
+import { enquiryLink } from "@/components/site/product-card";
+import { SiteShell } from "@/components/site-shell";
+import { buttonVariants } from "@/components/ui/button";
+import { getPricing } from "@/lib/price";
+import { getSite } from "@/lib/site";
+import { toSpecifications } from "@/lib/specifications";
+import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
-export default async function ProductDetail({params}:{params:Promise<{slug:string}>}){const {slug}=await params;const db=await createClient();const {data:p}=await db.from("products").select("*,product_categories(name)").eq("slug",slug).eq("is_published",true).maybeSingle();if(!p)notFound();
- const {data:related}=!p.category_id?{data:null}:await db.from("products").select("id,name,slug,main_image").eq("is_published",true).eq("category_id",p.category_id).neq("id",p.id).limit(4);
- const {data:settings}=await db.from("settings").select("key,value").eq("key","whatsapp").maybeSingle();const wa=whatsappNumber(settings?.value);
- const specs=toSpecifications(p.specifications);const pricing=await getPricing();
- return <SiteShell><section className="section"><div className="container grid cols" style={{gridTemplateColumns:"1fr 1fr"}}><div>{p.main_image&&<img src={p.main_image} alt={p.name} style={{width:"100%",borderRadius:14}}/>}<div className="grid" style={{gridTemplateColumns:"repeat(3,1fr)",marginTop:12}}>{(p.gallery_images||[]).map((im:string)=><img key={im} src={im} alt={p.name} style={{width:"100%",height:90,objectFit:"cover",borderRadius:8}}/>)}</div></div><div><span className="eyebrow">{p.product_categories?.name}</span><h1>{p.name}</h1><p className="muted">{p.short_description}</p><div className="price-large"><Price product={p} pricing={pricing} detailed/></div>{p.show_price&&p.price!=null&&<CurrencyPicker current={pricing.currency} options={pricing.options}/>}{p.brand&&<p>Brand: {p.brand}</p>}<p>Stock: {p.stock_status}</p><p className="prose">{p.full_description}</p>{!!p.features?.length&&<><h3>Features</h3><ul>{p.features.map((f:string)=><li key={f}>{f}</li>)}</ul></>}<div className="actions"><a className="btn btn-dark" href={`/contact?product=${encodeURIComponent(p.slug)}`}>Request a quotation</a>{wa&&<a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hello, I am interested in ${p.name}`)}`}>Enquire on WhatsApp</a>}</div></div></div>{!!specs.length&&<div className="container" style={{marginTop:40}}><h2>Specifications</h2><table style={{width:"100%",background:"white",borderCollapse:"collapse"}}><tbody>{specs.map(({name,value},i)=><tr key={i}><th style={{textAlign:"left",padding:12,borderBottom:"1px solid #ddd"}}>{name}</th><td style={{padding:12,borderBottom:"1px solid #ddd"}}>{value}</td></tr>)}</tbody></table></div>}{!!related?.length&&<div className="container section"><h2>Related products</h2><div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))"}}>{related.map((r:any)=><a className="card" href={`/products/${r.slug}`} key={r.id}>{r.main_image&&<img className="product-img" src={r.main_image} alt={r.name}/>}<div style={{padding:12}}>{r.name}</div></a>)}</div></div>}</section></SiteShell>}
+type Props = { params: Promise<{ slug: string }> };
+const load = cache(async (slug: string) => {
+  const { data } = await (await createClient()).from("products").select("*,product_categories(name)").eq("slug", slug).eq("is_published", true).maybeSingle();
+  return data;
+});
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = await load((await params).slug);
+  return p ? { title: p.seo_title || p.name, description: p.seo_description || p.short_description || undefined } : {};
+}
+
+export default async function ProductDetail({ params }: Props) {
+  const p = await load((await params).slug);
+  if (!p) notFound();
+  const db = await createClient();
+  const [site, pricing, { data: related }] = await Promise.all([
+    getSite(), getPricing(),
+    p.category_id ? db.from("products").select("id,name,slug,main_image").eq("is_published", true).eq("category_id", p.category_id).neq("id", p.id).order("sort_order").limit(4) : Promise.resolve({ data: null }),
+  ]);
+  const specs = toSpecifications(p.specifications);
+  return <SiteShell><main className="section bg-white"><div className="wrap">
+    <Link href="/products" className="mb-4 inline-flex min-h-[44px] items-center font-bold text-emphasis">← All products</Link>
+    <div className="grid grid-cols-2 gap-[clamp(28px,5vw,60px)] tab:grid-cols-1">
+      <div className="min-w-0">
+        {p.main_image
+          ? <img src={p.main_image} alt={p.name} className="block w-full rounded-[22px] bg-[#edf3fa]" />
+          : <div aria-hidden="true" className="grid h-[clamp(200px,34vw,380px)] place-items-center rounded-[22px] bg-[linear-gradient(135deg,#eaf2ff,#f7faff)] text-[#2456ad]"><Crosshair size={72} /></div>}
+        {!!p.gallery_images?.length && <div className="mt-3 grid grid-cols-3 gap-3">{p.gallery_images.map((url: string, i: number) => <a key={url} href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={`${p.name}, photo ${i + 2}`} loading="lazy" className="block h-24 w-full rounded-xl object-cover" /></a>)}</div>}
+      </div>
+      <div className="min-w-0">
+        {p.product_categories?.name && <span className="text-[12px] font-extrabold uppercase tracking-[1.1px] text-emphasis">{p.product_categories.name}</span>}
+        <h1 className="my-3 text-[clamp(28px,4vw,42px)] leading-[1.15] tracking-[-1px] [overflow-wrap:anywhere]">{p.name}</h1>
+        {p.short_description && <p className="text-[18px] text-muted">{p.short_description}</p>}
+        <div className="text-[1.4rem]"><Price product={p} pricing={pricing} detailed /></div>
+        {p.show_price && p.price != null && <CurrencyPicker current={pricing.currency} options={pricing.options} />}
+        {p.brand && <p>Brand: {p.brand}</p>}<p>Stock: {p.stock_status}</p>
+        {p.full_description && <p className="prose text-body">{p.full_description}</p>}
+        {!!p.features?.length && <><h2 className="text-[20px]">Features</h2><ul className="pl-5">{p.features.map((f: string) => <li key={f}>{f}</li>)}</ul></>}
+        <div className="mt-6 flex flex-wrap gap-3">
+          {site.whatsapp && <a className={buttonVariants()} {...enquiryLink(site.whatsapp, p)}>Enquire on WhatsApp</a>}
+          <a className={buttonVariants({ variant: "secondary" })} href={`/contact?product=${encodeURIComponent(p.slug)}`}>Request a quotation</a>
+        </div>
+      </div>
+    </div>
+    {!!specs.length && <div className="mt-12"><h2 className="section-title">Specifications</h2><table className="w-full border-collapse"><tbody>{specs.map(({ name, value }, i) => <tr key={i}><th className="border-b p-3 text-left align-top">{name}</th><td className="border-b p-3 [overflow-wrap:anywhere]">{value}</td></tr>)}</tbody></table></div>}
+    {!!related?.length && <div className="mt-12"><h2 className="section-title">Related products</h2><div className="grid grid-cols-4 gap-4 tab:grid-cols-2">{related.map(r => <a className="min-w-0 overflow-hidden rounded-2xl border border-[#edf0f5]" href={`/products/${r.slug}`} key={r.id}>{r.main_image && <img className="block h-32 w-full object-cover" src={r.main_image} alt="" loading="lazy" />}<div className="p-3 font-bold [overflow-wrap:anywhere]">{r.name}</div></a>)}</div></div>}
+  </div></main></SiteShell>;
+}

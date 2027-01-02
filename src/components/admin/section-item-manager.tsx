@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { deleteRecord, saveRecord } from "@/app/admin/actions";
+import { ImageField } from "@/components/admin/image-field";
 import { createClient } from "@/lib/supabase/client";
 
 type ContentItem = {
@@ -32,20 +34,6 @@ export default function SectionItemManager({ sectionId, sectionTitle }: { sectio
   }
   useEffect(() => { void load(); }, [sectionId]);
 
-  async function upload(file?: File) {
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setMessage("Choose a JPG, PNG or WebP image up to 5 MB."); return;
-    }
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) { setMessage("Your admin session has expired. Sign in again."); return; }
-    const path = `${user.id}/items/${crypto.randomUUID()}.${file.name.split(".").pop() || "webp"}`;
-    const { error } = await db.storage.from("site-media").upload(path, file, { contentType: file.type, upsert: false });
-    if (error) { setMessage("Image upload was rejected by storage security rules."); return; }
-    setDraft(v => ({ ...v, image_url: db.storage.from("site-media").getPublicUrl(path).data.publicUrl }));
-    setMessage("Image uploaded. Save the item to publish the change.");
-  }
-
   async function save(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
     const payload = {
@@ -54,18 +42,16 @@ export default function SectionItemManager({ sectionId, sectionTitle }: { sectio
       sort_order: Number(draft.sort_order) || 0, is_visible: Boolean(draft.is_visible), section_id: sectionId,
     };
     if (!payload.title) { setMessage("An item title is required."); setBusy(false); return; }
-    const result = editing
-      ? await db.from("items").update(payload).eq("id", editing).eq("section_id", sectionId)
-      : await db.from("items").insert(payload);
+    const result = await saveRecord("items", editing, payload);
     setBusy(false);
-    if (result.error) { setMessage("The database rejected this change. No content was saved."); return; }
-    setDraft(blank()); setEditing(null); setMessage("Item saved successfully by the database."); await load();
+    if (result.error) { setMessage(result.error); return; }
+    setDraft(blank()); setEditing(null); setMessage("Item saved."); await load();
   }
 
   async function remove(item: ContentItem) {
     if (!window.confirm(`Delete “${item.title}”? This cannot be undone.`)) return;
-    const { error } = await db.from("items").delete().eq("id", item.id).eq("section_id", sectionId);
-    if (error) setMessage("The database rejected the deletion. The item remains saved.");
+    const { error } = await deleteRecord("items", item.id);
+    if (error) setMessage(error);
     else { setMessage("Item deleted."); await load(); }
   }
 
@@ -74,9 +60,8 @@ export default function SectionItemManager({ sectionId, sectionTitle }: { sectio
     <form className="cms-form" onSubmit={save}>
       <label className="label">Item title<input className="field" required maxLength={160} value={draft.title} onChange={e => setDraft(v => ({ ...v, title: e.target.value }))} /></label>
       <label className="label">Description<textarea className="field" rows={3} maxLength={3000} value={draft.description || ""} onChange={e => setDraft(v => ({ ...v, description: e.target.value }))} /></label>
-      <label className="label">Image<input className="field" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      {draft.image_url && <img src={draft.image_url} alt="Item preview" style={{ maxWidth: 160, borderRadius: 10 }} />}
-      <label className="label">Link (optional)<input className="field" type="url" maxLength={2048} value={draft.link || ""} onChange={e => setDraft(v => ({ ...v, link: e.target.value }))} placeholder="https://…" /></label>
+      <ImageField label="Image" folder="sections" value={draft.image_url} onChange={v => setDraft(d => ({ ...d, image_url: v }))} onBusy={setBusy} />
+      <label className="label">Link (optional)<input className="field" maxLength={2048} value={draft.link || ""} onChange={e => setDraft(v => ({ ...v, link: e.target.value }))} placeholder="https://…" /></label>
       <div className="cms-row">
         <label className="label">Display order<input className="field" type="number" min={0} max={100000} value={draft.sort_order} onChange={e => setDraft(v => ({ ...v, sort_order: Number(e.target.value) }))} /></label>
         <label className="check"><input type="checkbox" checked={draft.is_visible} onChange={e => setDraft(v => ({ ...v, is_visible: e.target.checked }))} /> Visible</label>

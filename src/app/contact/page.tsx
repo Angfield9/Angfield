@@ -1,8 +1,8 @@
-import { SiteShell } from "@/components/site-shell";
 import { PageSections } from "@/components/page-sections";
+import { ContactSection } from "@/components/site/contact-section";
+import { SiteShell } from "@/components/site-shell";
 import { getPage, pageMetadata } from "@/lib/pages";
 import { createClient } from "@/lib/supabase/server";
-import ContactForm from "./contact-form";
 export const dynamic = "force-dynamic";
 export const generateMetadata = () => pageMetadata("contact", "Contact");
 
@@ -14,8 +14,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
     : { data: null };
   const page = await getPage("contact");
   return <SiteShell><main>
-    <section className="hero"><div className="container"><h1>{page?.title || "Contact"}</h1><p>Send an enquiry to our team.</p></div></section>
-    <section className="section"><div className="container" style={{ maxWidth: 680 }}><ContactForm defaultMessage={product ? `I would like a quotation for: ${product.name}.\nQuantity: 1\n` : ""} /></div></section>
+    <ContactSection as="h1" defaultService={product ? "Survey equipment" : undefined} defaultMessage={product ? `I would like a quotation for: ${product.name}.\nQuantity: 1\n` : undefined} />
     <PageSections sections={page?.sections} />
   </main></SiteShell>;
 }

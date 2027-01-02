@@ -13,7 +13,7 @@ export async function GET() {
     rows.push(...data);
     if (data.length < 1000) break;
   }
-  const columns = ["created_at", "name", "phone", "email", "message", "status", "owner_notes"];
-  const csv = "\uFEFF" + [["Received", "Name", "Phone", "Email", "Message", "Stage", "Your notes"].map(cell).join(","), ...rows.map(r => columns.map(c => cell(r[c])).join(","))].join("\r\n");
+  const columns = ["created_at", "name", "phone", "email", "service", "message", "status", "owner_notes"];
+  const csv = "\uFEFF" + [["Received", "Name", "Phone", "Email", "Service", "Message", "Stage", "Your notes"].map(cell).join(","), ...rows.map(r => columns.map(c => cell(r[c])).join(","))].join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="enquiries.csv"', "Cache-Control": "no-store" } });
 }

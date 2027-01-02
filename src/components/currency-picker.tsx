@@ -11,8 +11,8 @@ export function CurrencyPicker({ current, options }: { current: string; options:
     document.cookie = `currency=${code}; path=/; max-age=31536000; samesite=lax`;
     startTransition(() => router.refresh());
   }
-  return <label className="currency-picker">Show prices in
-    <select className="field" value={current} disabled={busy} onChange={e => choose(e.target.value)}>
+  return <label className="mb-5 flex flex-wrap items-center gap-[10px] text-[14px] font-bold">Show prices in
+    <select className="form-field min-h-[42px] w-auto max-w-full py-2" value={current} disabled={busy} onChange={e => choose(e.target.value)}>
       {options.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
     </select>
   </label>;

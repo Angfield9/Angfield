@@ -1,24 +1,33 @@
-import type { createClient } from "@/lib/supabase/client";
+import { uploadImageAction } from "@/app/admin/actions";
 
-const EXTENSIONS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const IMAGE_ACCEPT = TYPES.join(",");
 
-/**
- * Uploads an image to the public `site-media` bucket.
- * The storage policies in supabase/security-hardening.sql only accept files inside a
- * folder named after the signed-in owner's user ID, so every path must start with it.
- */
-export async function uploadImage(
-  db: ReturnType<typeof createClient>,
-  folder: "products" | "projects" | "sections" | "brand",
-  file: File,
-  maxMb = 5,
-): Promise<{ url: string; error: null } | { url: null; error: string }> {
-  const extension = EXTENSIONS[file.type];
-  if (!extension || file.size > maxMb * 1024 * 1024) return { url: null, error: `${file.name}: use JPG, PNG or WebP up to ${maxMb} MB.` };
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) return { url: null, error: "Your session has expired. Please sign in again." };
-  const path = `${user.id}/${folder}/${crypto.randomUUID()}.${extension}`;
-  const { error } = await db.storage.from("site-media").upload(path, file, { contentType: file.type });
-  if (error) return { url: null, error: error.message };
-  return { url: db.storage.from("site-media").getPublicUrl(path).data.publicUrl, error: null };
+/** Shrinks a photo in the browser. Redrawing it also removes hidden details such as the GPS position. */
+async function resize(file: File, maxSide: number): Promise<Blob | null> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+  if (!bitmap) return null;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const encode = (type: string) => new Promise<Blob | null>(done => canvas.toBlob(done, type, 0.85));
+  const webp = await encode("image/webp");
+  // Some browsers cannot write WebP and return a PNG, which is large for photos.
+  return webp?.type === "image/webp" || file.type !== "image/jpeg" ? webp : encode("image/jpeg");
+}
+
+/** Checks, shrinks and uploads one image. The server checks it again before storing it. */
+export async function uploadImage(folder: "products" | "projects" | "services" | "sections" | "brand", file: File): Promise<{ url: string; error: null } | { url: null; error: string }> {
+  const bad = (error: string) => ({ url: null, error: `${file.name}: ${error}` });
+  if (!TYPES.includes(file.type)) return bad("use a JPG, PNG or WebP image.");
+  if (file.size > 25 * 1024 * 1024) return bad("use an image up to 25 MB.");
+  const image = await resize(file, folder === "brand" ? 640 : 1920);
+  if (!image) return bad("this image could not be read.");
+  const form = new FormData();
+  form.set("file", image, "image"); form.set("folder", folder);
+  const result = await uploadImageAction(form).catch(() => null);
+  if (!result) return bad("the upload failed. Check your connection and try again.");
+  return result.error !== null ? bad(result.error) : { url: result.data, error: null };
 }

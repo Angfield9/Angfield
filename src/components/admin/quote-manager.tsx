@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { deleteRecord, saveRecord } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/client";
 import { BASE, CURRENCIES, convert, formatMoney, today, type CurrencySettings } from "@/lib/currencies";
 import { quoteNumber, quoteTotals, QUOTE_STATUSES, type Quote, type QuoteLine } from "@/lib/quotes";
@@ -62,10 +63,10 @@ export default function QuoteManager({ currencies, defaults, enquiry, products }
     if (!lines.length) { setMsg("Add at least one item with a description."); return; }
     setBusy(true); setMsg("");
     const payload = { ...form, lines, customer_name: form.customer_name.trim(), valid_until: form.valid_until || null };
-    const { data, error } = editing ? await db.from("quotes").update(payload).eq("id", editing).select("id,number").single() : await db.from("quotes").insert(payload).select("id,number").single();
+    const { data, error } = await saveRecord("quotes", editing, payload);
     setBusy(false);
-    if (error) { setMsg(error.message); return; }
-    setMsg(`${quoteNumber(data.number)} saved.`); setSavedId(data.id);
+    if (error !== null) { setMsg(error); return; }
+    setMsg(`${quoteNumber(data.number!)} saved.`); setSavedId(data.id);
     setEditing(null); setForm(blank(defaults, null)); await load();
   }
   function open(q: Quote, copy: boolean) {
@@ -76,14 +77,14 @@ export default function QuoteManager({ currencies, defaults, enquiry, products }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function setStatus(q: Quote, status: string) {
-    const { error } = await db.from("quotes").update({ status }).eq("id", q.id);
-    setMsg(error?.message || `${quoteNumber(q.number)} marked ${status.toLowerCase()}.`);
+    const { error } = await saveRecord("quotes", q.id, { status });
+    setMsg(error || `${quoteNumber(q.number)} marked ${status.toLowerCase()}.`);
     if (!error) { if (editing === q.id) set("status", status as Quote["status"]); await load(); }
   }
   async function remove(q: Quote) {
     if (!confirm(`Permanently delete ${quoteNumber(q.number)}?`)) return;
-    const { error } = await db.from("quotes").delete().eq("id", q.id);
-    setMsg(error?.message || "Quotation deleted.");
+    const { error } = await deleteRecord("quotes", q.id);
+    setMsg(error || "Quotation deleted.");
     if (!error) { if (editing === q.id) { setEditing(null); setForm(blank(defaults, null)); } if (savedId === q.id) setSavedId(null); await load(); }
   }
 

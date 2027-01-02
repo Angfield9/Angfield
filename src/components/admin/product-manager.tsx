@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { uploadImage } from "@/lib/upload";
+import { adjustPrices, deleteRecord, reorderRecords, saveRecord } from "@/app/admin/actions";
+import { GalleryField, ImageField } from "@/components/admin/image-field";
 import { slugify } from "@/lib/slug";
 import { toSpecifications, type Specification } from "@/lib/specifications";
 import { BASE, CURRENCIES, formatMoney } from "@/lib/currencies";
@@ -47,27 +48,6 @@ export default function ProductManager({ currencies }: { currencies: string[] })
   const setSpec = (index: number, change: Partial<Specification>) => set("specifications", specs.map((s, i) => i === index ? { ...s, ...change } : s));
   const code = form.price_currency || BASE;
 
-  async function upload(file?: File) {
-    if (!file) return;
-    setBusy(true);
-    const { url, error } = await uploadImage(db, "products", file);
-    setBusy(false);
-    if (error !== null) { setMsg(error); return; }
-    set("main_image", url); setMsg("Image uploaded. Save the product to keep it.");
-  }
-  async function uploadGallery(files: FileList | null) {
-    if (!files?.length) return;
-    setBusy(true);
-    const urls: string[] = [], errors: string[] = [];
-    for (const file of Array.from(files)) {
-      const { url, error } = await uploadImage(db, "products", file);
-      if (error !== null) errors.push(error); else urls.push(url);
-    }
-    setBusy(false);
-    if (urls.length) setForm(f => ({ ...f, gallery_images: [...(f.gallery_images || []), ...urls] }));
-    setMsg([urls.length ? `${urls.length} gallery image(s) uploaded. Save the product to keep them.` : "", ...errors].filter(Boolean).join(" "));
-  }
-
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (form.sale_price != null && (form.price == null || form.sale_price >= form.price)) { setMsg("The sale price must be lower than the normal price."); return; }
@@ -76,23 +56,32 @@ export default function ProductManager({ currencies }: { currencies: string[] })
       ...form, name: String(form.name || "").trim(), slug: slugify(String(form.slug || form.name || "")),
       brand: form.brand?.trim() || null, price_unit: form.price_unit?.trim() || null, sale_ends: form.sale_ends || null,
       specifications: specs.map(s => ({ name: s.name.trim(), value: s.value.trim() })).filter(s => s.name && s.value),
-      features: [...new Set((form.features || []).map(f => f.trim()).filter(Boolean))], updated_at: new Date().toISOString(),
+      features: [...new Set((form.features || []).map(f => f.trim()).filter(Boolean))],
     };
-    const { error } = editing ? await db.from("products").update(payload).eq("id", editing) : await db.from("products").insert(payload);
-    if (error) setMsg(error.code === "23505" ? "Another product already uses this web address. Change the web address and save again." : error.message);
+    if (!editing && !form.sort_order) payload.sort_order = Math.min(100000, Math.max(-1, ...rows.map(p => p.sort_order)) + 1);
+    const { error } = await saveRecord("products", editing, payload);
+    if (error) setMsg(error);
     else { setMsg("Product saved."); setForm(blank()); setEditing(null); await load(); }
     setBusy(false);
   }
   async function remove(id: string) {
     if (!confirm("Permanently delete this product?")) return;
-    const { error } = await db.from("products").delete().eq("id", id);
-    setMsg(error?.message || "Product deleted.");
+    const { error } = await deleteRecord("products", id);
+    setMsg(error || "Product deleted.");
     if (!error) { if (editing === id) { setEditing(null); setForm(blank()); } await load(); }
   }
   async function togglePublished(p: Product) {
-    const { error } = await db.from("products").update({ is_published: !p.is_published }).eq("id", p.id);
-    setMsg(error?.message || (p.is_published ? `${p.name} is now hidden.` : `${p.name} is now on the website.`));
+    const { error } = await saveRecord("products", p.id, { is_published: !p.is_published });
+    setMsg(error || (p.is_published ? `${p.name} is now hidden.` : `${p.name} is now on the website.`));
     if (!error) { if (editing === p.id) set("is_published", !p.is_published); await load(); }
+  }
+  async function move(p: Product, by: number) {
+    const next = [...rows], i = next.findIndex(r => r.id === p.id);
+    if (!next[i + by]) return;
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setRows(next);
+    const { error } = await reorderRecords("products", next.map(r => r.id));
+    setMsg(error || "Order saved."); await load();
   }
   function open(p: Product, copy: boolean) {
     const fields = Object.fromEntries(Object.keys(blank()).map(k => [k, p[k as keyof Product]])) as Partial<Product>;
@@ -141,17 +130,15 @@ export default function ProductManager({ currencies }: { currencies: string[] })
         </div>)}
         <button type="button" className="btn btn-dark" onClick={() => set("specifications", [...specs, { name: "", value: "" }])}>Add specification</button>
       </fieldset>
-      <label className="label">Main image<input className="field" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      {form.main_image && <img src={form.main_image} alt="Product preview" style={{ width: 160, height: 120, objectFit: "cover", borderRadius: 10 }} />}
-      <label className="label">Additional gallery images (select multiple)<input className="field" type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e => { void uploadGallery(e.target.files); e.target.value = ""; }} /></label>
-      <div className="gallery-edit">{(form.gallery_images || []).map((url, i) => <div key={url}><img src={url} alt={`Gallery ${i + 1}`} /><button type="button" className="btn btn-danger" onClick={() => set("gallery_images", (form.gallery_images || []).filter(x => x !== url))}>Remove</button></div>)}</div>
+      <ImageField label="Main image" folder="products" value={form.main_image || ""} onChange={v => set("main_image", v)} onBusy={setBusy} />
+      <GalleryField label="Gallery" folder="products" value={form.gallery_images || []} onChange={u => setForm(f => ({ ...f, gallery_images: u(f.gallery_images || []) }))} onBusy={setBusy} />
       <div className="cms-row">
         <label className="label">Stock<select className="field" value={form.stock_status || "On Request"} onChange={e => set("stock_status", e.target.value)}><option>On Request</option><option>In Stock</option><option>Out of Stock</option></select></label>
         <label className="label">Display order<input className="field" type="number" value={form.sort_order ?? 0} onChange={e => set("sort_order", Number(e.target.value))} /></label>
       </div>
       <label className="check"><input type="checkbox" checked={!!form.is_published} onChange={e => set("is_published", e.target.checked)} /> Published</label>
-      <label className="check"><input type="checkbox" checked={!!form.is_featured} onChange={e => set("is_featured", e.target.checked)} /> Featured on the homepage</label>
-      <div className="button-row"><button className="btn" disabled={busy}>{busy ? "Saving…" : "Save product"}</button>{(editing || form.name) && <button type="button" className="btn btn-dark" onClick={() => { setForm(blank()); setEditing(null); setMsg(""); }}>Cancel</button>}</div>
+      <label className="check"><input type="checkbox" checked={!!form.is_featured} onChange={e => set("is_featured", e.target.checked)} /> Show first on the homepage</label>
+      <div className="button-row"><button className="btn" disabled={busy}>{busy ? "Please wait…" : "Save product"}</button>{(editing || form.name) && <button type="button" className="btn btn-dark" onClick={() => { setForm(blank()); setEditing(null); setMsg(""); }}>Cancel</button>}</div>
       {msg && <p role="status">{msg}</p>}
     </form>
     <section>
@@ -161,11 +148,11 @@ export default function ProductManager({ currencies }: { currencies: string[] })
         <select className="field" aria-label="Filter products" value={show} onChange={e => setShow(e.target.value)}><option value="all">All products</option><option value="published">Published</option><option value="draft">Drafts</option><option value="sale">With a sale price</option><option value="out">Out of stock</option></select>
       </div>
       <BulkPrices rows={rows} categories={categories} onDone={async text => { await load(); setEditing(null); setForm(blank()); setMsg(text); }} />
-      <div className="cms-list">{shown.map(p => <article className="card cms-item" key={p.id}>
+      <div className="cms-list">{shown.map((p, i) => <article className="card cms-item" key={p.id}>
         {p.main_image && <img src={p.main_image} alt="" />}
         <div className="cms-item-body"><b>{p.name}</b>
           <small>{[categories.find(c => c.id === p.category_id)?.name, p.brand, p.price != null ? formatMoney(Number(p.price), p.price_currency || BASE) : "No price", p.stock_status, p.is_published ? "Published" : "Draft"].filter(Boolean).join(" · ")}</small>
-          <div className="button-row"><button className="btn" onClick={() => open(p, false)}>Edit</button><button className="btn-secondary" onClick={() => void togglePublished(p)}>{p.is_published ? "Hide" : "Publish"}</button><button className="btn-secondary" onClick={() => open(p, true)}>Copy</button><button className="btn btn-danger" onClick={() => void remove(p.id)}>Delete</button></div>
+          <div className="button-row"><button className="btn" onClick={() => open(p, false)}>Edit</button><button className="btn-secondary" onClick={() => void togglePublished(p)}>{p.is_published ? "Hide" : "Publish"}</button><button className="btn-secondary" onClick={() => open(p, true)}>Copy</button>{shown.length === rows.length && <><button className="btn-secondary" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => void move(p, -1)}>↑</button><button className="btn-secondary" aria-label={`Move ${p.name} down`} disabled={i === rows.length - 1} onClick={() => void move(p, 1)}>↓</button></>}<button className="btn btn-danger" onClick={() => void remove(p.id)}>Delete</button></div>
         </div>
       </article>)}</div>
       {!shown.length && <p className="muted">{rows.length ? "No products match." : "No products yet."}</p>}
@@ -189,9 +176,9 @@ function BulkPrices({ rows, categories, onDone }: { rows: Product[]; categories:
     if (!percent || !change || change < -90 || change > 500) { setError("Enter a percentage between -90 and 500, such as 10 or -5."); return; }
     if (!confirm(`${change > 0 ? "Raise" : "Lower"} ${affected.length} ${currency} price(s) by ${Math.abs(change)}%? There is no undo button.`)) return;
     setBusy(true); setError("");
-    const { data, error } = await createClient().rpc("adjust_prices", { p_percent: change, p_currency: currency, p_round: round, p_category: category || null });
+    const { data, error } = await adjustPrices({ percent: change, currency, round, category: category || null });
     setBusy(false);
-    if (error) { setError(error.message); return; }
+    if (error !== null) { setError(error); return; }
     setPercent(""); await onDone(`${data} price(s) changed.`);
   }
 

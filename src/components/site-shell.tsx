@@ -1,72 +1,60 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { createClient } from "@/lib/supabase/server";
-import { whatsappNumber } from "@/lib/phone";
-import { isWebLink, parseAnnouncement, SOCIALS } from "@/lib/site-settings";
+import { RevealOnScroll } from "@/components/site/reveal";
+import { Menu } from "@/components/site/menu";
+import { getNav, getSite } from "@/lib/site";
+import { isWebLink } from "@/lib/site-settings";
 
-const DEFAULT_PRIMARY = "#10243a";
-const isHex = (v: unknown): v is string => typeof v === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
+// Colours the earlier design saved by default. They mean "not chosen", so the approved blues apply.
+const OLD_DEFAULTS = ["#10243a", "#f2b705"];
 
-/** Turns the CMS colour settings into the CSS variables used by globals.css. */
-function themeVars(primary: unknown, accent: unknown) {
+function themeVars(primary: string, accent: string) {
   const vars: Record<string, string> = {};
-  if (isHex(primary) && primary.toLowerCase() !== DEFAULT_PRIMARY) {
-    vars["--primary"] = primary;
-    vars["--hero-mid"] = `color-mix(in srgb, ${primary} 86%, white)`;
-    vars["--hero-end"] = `color-mix(in srgb, ${primary} 74%, white)`;
-  }
-  if (isHex(accent)) vars["--accent"] = accent;
+  if (isHex(primary) && !OLD_DEFAULTS.includes(primary.toLowerCase())) { vars["--primary"] = primary; vars["--emphasis"] = primary; }
+  if (isHex(accent) && !OLD_DEFAULTS.includes(accent.toLowerCase())) vars["--bright"] = accent;
   return vars as CSSProperties;
 }
 
 export async function SiteShell({ children }: { children: React.ReactNode }) {
-  const db = await createClient();
-  const [{ data: pages }, { data: settings }] = await Promise.all([
-    db.from("pages").select("title,slug,menu_order").eq("is_published", true),
-    db.from("settings").select("key,value"),
-  ]);
-  const s = Object.fromEntries((settings || []).map(x => [x.key, x.value]));
-  const phone = whatsappNumber(s.whatsapp);
-  const announcement = parseAnnouncement(s.announcement);
-  const socials = SOCIALS.filter(x => isWebLink(s.social_links?.[x.key]));
-
-  // Built-in pages are added only when the CMS has no page record for them, so nothing is listed twice.
-  const builtIn = [
-    { slug: "", title: "Home", menu_order: 0, href: "/" },
-    { slug: "projects", title: "Projects", menu_order: 3, href: "/#projects" },
-    { slug: "products", title: "Products", menu_order: 4, href: "/products" },
-    { slug: "contact", title: "Contact", menu_order: 5, href: "/contact" },
-  ];
-  const links = [
-    ...(pages || []).map(p => ({ ...p, href: `/${p.slug}` })),
-    ...builtIn.filter(b => !pages?.some(p => p.slug === b.slug)),
-  ].sort((a, b) => a.menu_order - b.menu_order);
-  const nav = links.map(l => <Link key={l.slug} href={l.href}>{l.title}</Link>);
-
+  const [site, nav] = await Promise.all([getSite(), getNav()]);
+  const { announcement } = site;
   return (
-    <div style={themeVars(s.primary_color, s.accent_color)}>
-      {announcement.enabled && announcement.text && <div className="announcement">
-        {announcement.text}{isWebLink(announcement.link) && <> <a href={announcement.link}>Learn more</a></>}
+    <div id="top" style={themeVars(site.primary, site.accent)}>
+      {announcement.enabled && announcement.text && <div className="bg-navy px-4 py-[10px] text-center text-[14px] font-bold text-white">
+        {announcement.text}{isWebLink(announcement.link) && <> <a className="underline" href={announcement.link}>Learn more</a></>}
       </div>}
-      <header className="nav"><div className="container navinner">
-        <Link href="/" className="brand">
-          {s.logo_url
-            ? <img src={String(s.logo_url)} alt={String(s.company_name || "Company logo")} style={{ maxHeight: 48, maxWidth: 180, objectFit: "contain" }} />
-            : String(s.company_name || "Company Name")}
-        </Link>
-        <nav className="navlinks">{nav}</nav>
-      </div></header>
+      <header className="sticky top-0 z-[70] h-[76px] border-b border-[#edf0f5] bg-white phone:h-[68px]">
+        <div className="wrap flex h-full items-center justify-between phone:gap-[10px]">
+          <Link href="/" aria-label={`${site.company} home`} className="flex min-w-0 max-w-[calc(100%-105px)] items-center gap-[9px] text-[clamp(17px,4.6vw,23px)] font-extrabold leading-[1.4] tracking-[-1px] text-[#194b9b] tiny:gap-[6px] tiny:text-[15px]">
+            {site.logo
+              ? <img src={site.logo} alt="" className="h-12 w-auto max-w-[120px] shrink-0 rounded-lg object-contain tab:h-10 tab:max-w-[84px]" />
+              : <span aria-hidden="true" className="text-[28px] text-[#2b72e8] tiny:text-[23px]">✣</span>}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{site.company}</span>
+          </Link>
+          <Menu links={nav} />
+        </div>
+      </header>
       {children}
-      <footer className="footer"><div className="container">
-        <nav className="footer-links">{nav}</nav>
-        <strong>{s.company_name || "Company Name"}</strong>
-        <p>{s.address || "Company address"}</p>
-        <p>{s.email || ""} {s.phone || ""}</p>
-        {s.business_hours && <p className="prose">{String(s.business_hours)}</p>}
-        {!!socials.length && <p className="social-links">{socials.map(x => <a key={x.key} href={s.social_links[x.key]} target="_blank" rel="noreferrer">{x.label}</a>)}</p>}
-        <small>{s.footer_text || ""}</small>
-      </div></footer>
-      {phone && <a className="wa" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+      <RevealOnScroll />
+      <footer className="bg-navy py-[42px] text-white">
+        <div className="wrap pb-[25px] pt-9">
+          <div className="flex items-center justify-between gap-5 tab:block">
+            <div>
+              <b>{site.company}</b>
+              <p className="my-4 text-[#b9c5d6]">{site.address || "Professional surveying and geomatics solutions."}</p>
+              {site.footerText && <p className="my-4 text-[14px] text-[#b9c5d6]">{site.footerText}</p>}
+            </div>
+            <small className="text-[13px] text-[#b9c5d6] phone:mt-[14px] phone:block">© {new Date().getFullYear()} {site.company}. All rights reserved.</small>
+          </div>
+          <nav aria-label="Quick links" className="mt-6 flex flex-wrap gap-x-[25px] gap-y-3 border-t border-[#ffffff24] pt-[22px] tab:gap-x-[18px] tab:gap-y-2">
+            {[{ href: "/#top", label: "Home" }, ...nav.map(l => l.label === "Projects" ? { ...l, label: "Our Work" } : l)].map(l =>
+              <a key={l.href} href={l.href} className="inline-flex min-h-[42px] items-center py-[6px] text-[14px] font-semibold text-white hover:text-[#9bc4ff] tab:text-[13px]">{l.label}</a>)}
+          </nav>
+        </div>
+      </footer>
+      {site.whatsapp && <a href={`https://wa.me/${site.whatsapp}`} target="_blank" rel="noopener noreferrer"
+        className="fixed bottom-[calc(12px+env(safe-area-inset-bottom))] right-3 z-[7] rounded-[30px] bg-[#168b55] px-4 py-[11px] font-bold text-white">WhatsApp</a>}
     </div>
   );
 }

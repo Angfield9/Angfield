@@ -1,3 +1,12 @@
+# Approved design update (2 January 2027)
+
+- The public site follows the approved HTML prototype: header and MENU drawer, hero, figures, About, services, projects with pop-up, products, testimonials, FAQs, contact and footer.
+- New owner pages: Homepage, Services, Testimonials, FAQs. Projects gain a scope and key outcomes. Everything can be added, edited, published, hidden, reordered and deleted.
+- Images: tap or drag, preview, replace. Photos are shrunk in the browser, and the server checks the real file contents before storing them.
+- Every owner change goes through a server action that checks the session, owner list and authenticator code again, then validates the data (`src/app/admin/actions.ts`, `src/lib/schemas.ts`).
+- The database limits enquiries to 20 in ten minutes. Images and data may only come from this site's own Supabase project.
+- Run `supabase/migrations/20270103_approved_design.sql` after the earlier files and before deploying.
+
 # Changes, 2 January 2027
 
 - Prices show in naira by default, and visitors can switch to other currencies. New Currencies page for the owner.

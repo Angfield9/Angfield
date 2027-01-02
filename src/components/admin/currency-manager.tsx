@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { saveSettings } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/client";
 import { BASE, CURRENCIES, formatMoney, convert, parseCurrencySettings, today, type CurrencySettings, type Rate } from "@/lib/currencies";
 import { fetchLatestRates } from "@/app/admin/currencies/actions";
@@ -46,8 +47,8 @@ export default function CurrencyManager({ initial }: { initial: CurrencySettings
     if (list.some(r => !(r.rate > 0))) { setMsg("Every currency needs a rate above zero."); return; }
     setBusy(true);
     const value = parseCurrencySettings({ ...settings, updated: settings.updated || today() });
-    const { error } = await createClient().from("settings").upsert({ key: "currencies", value, updated_at: new Date().toISOString() }, { onConflict: "key" });
-    setBusy(false); setMsg(error?.message || "Currencies saved. The website now uses them.");
+    const { error } = await saveSettings({ currencies: value });
+    setBusy(false); setMsg(error || "Currencies saved. The website now uses them.");
   }
 
   return <div className="admin-stack">

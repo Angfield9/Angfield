@@ -1,4 +1,24 @@
-import Link from "next/link";import {createClient} from "@/lib/supabase/server";import {SiteShell} from "@/components/site-shell";import {getPricing} from "@/lib/price";import {Price} from "@/components/price";import {CurrencyPicker} from "@/components/currency-picker";
+import type { Metadata } from "next";
+import { CurrencyPicker } from "@/components/currency-picker";
+import { PageBanner } from "@/components/site/page-banner";
+import { ProductCard, type ProductSummary } from "@/components/site/product-card";
+import { SiteShell } from "@/components/site-shell";
+import { getPricing } from "@/lib/price";
+import { getSite } from "@/lib/site";
+import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
-export default async function Products(){const db=await createClient();const pricing=await getPricing();const [{data:products},{data:cats}]=await Promise.all([db.from("products").select("*,product_categories(name)").eq("is_published",true).order("sort_order"),db.from("product_categories").select("*").order("sort_order")]);
- return <SiteShell><section className="hero"><div className="container"><h1>Products</h1><p>Explore equipment and tools from our catalogue.</p></div></section><section className="section"><div className="container">{!!products?.length&&<CurrencyPicker current={pricing.currency} options={pricing.options}/>}<div className="grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))"}}>{(products||[]).map((p:any)=><article className="card" key={p.id}>{p.main_image&&<img className="product-img" src={p.main_image} alt={p.name}/>}<div style={{padding:18}}><span className="pill">{p.product_categories?.name||"Equipment"}</span><h3>{p.name}</h3><p className="muted">{p.short_description}</p><Price product={p} pricing={pricing}/><p><Link className="btn btn-dark" href={`/products/${p.slug}`}>View More</Link></p></div></article>)}</div>{!products?.length&&<p>Products will appear here when published in the admin dashboard.</p>}</div></section></SiteShell>}
+export const metadata: Metadata = { title: "Products" };
+
+export default async function Products() {
+  const db = await createClient();
+  const [site, pricing, { data }] = await Promise.all([getSite(), getPricing(), db.from("products").select("*,product_categories(name)").eq("is_published", true).order("sort_order")]);
+  const products = (data || []) as ProductSummary[];
+  return <SiteShell><main>
+    <PageBanner title={site.home.products_heading || "Products"} text="Explore equipment and tools from our catalogue." />
+    <section className="section bg-white"><div className="wrap">
+      {products.length ? <><CurrencyPicker current={pricing.currency} options={pricing.options} />
+        <div className="grid grid-cols-3 gap-[22px] tab:grid-cols-1">{products.map(p => <ProductCard key={p.id} product={p} pricing={pricing} whatsapp={site.whatsapp} />)}</div></>
+        : <p className="m-0 text-muted">Our catalogue will be listed here soon. Please contact us for equipment enquiries.</p>}
+    </div></section>
+  </main></SiteShell>;
+}

@@ -1,3 +1,14 @@
+# Changes, 2 January 2027
+
+- Prices show in naira by default, and visitors can switch to other currencies. New Currencies page for the owner.
+- Products: sale prices, price units, "From" prices, features, bulk price changes, copy, search, filters and quick publish.
+- Messages: follow-up stages, private notes, Excel download and a "Write a quotation" button.
+- New Quotations page with a printable sheet and WhatsApp summary.
+- New overview page with things to finish, latest messages and rates.
+- Settings: announcement bar, opening hours, social links and quotation defaults. Local WhatsApp numbers (080...) now work.
+- Project gallery images can be removed one at a time.
+- Run `supabase/migrations/20270102_currencies_quotes_and_enquiry_tracking.sql` before deploying this version. The old `currency` setting is no longer used.
+
 # Changes, 1 January 2027
 
 ## Combined with the GitHub version

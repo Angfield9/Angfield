@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 
-export default function ContactForm() {
+export default function ContactForm({ defaultMessage = "" }: { defaultMessage?: string }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export default function ContactForm() {
     <label className="label" htmlFor="name">Name</label><input id="name" className="field" name="name" autoComplete="name" required minLength={2} maxLength={100} />
     <label className="label" htmlFor="phone">Phone</label><input id="phone" className="field" name="phone" type="tel" autoComplete="tel" required minLength={5} maxLength={30} />
     <label className="label" htmlFor="email">Email</label><input id="email" className="field" name="email" type="email" autoComplete="email" maxLength={160} />
-    <label className="label" htmlFor="message">Message</label><textarea id="message" className="field" name="message" required minLength={10} maxLength={3000} rows={6} />
+    <label className="label" htmlFor="message">Message</label><textarea id="message" className="field" name="message" required minLength={10} maxLength={3000} rows={6} defaultValue={defaultMessage} />
     <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
     {siteKey
       ? <div style={{ margin: "14px 0" }}><Turnstile ref={turnstile} siteKey={siteKey} onSuccess={setToken} onExpire={() => setToken("")} onError={() => { setToken(""); setError("Security verification failed. Please refresh and try again."); }} /><input type="hidden" name="turnstileToken" value={token} /></div>

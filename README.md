@@ -59,11 +59,13 @@ Required environment variables are listed in `.env.example`.
 
 ## CMS capabilities
 
-- Products: create, edit, publish/unpublish, delete, set category, brand, price and specifications, set display order, upload a main image and gallery. Set the currency shown before prices in Settings.
+- Products: create, edit, publish/unpublish, delete, set category, brand, price and specifications, set display order, upload a main image and gallery. Prices can be typed in any listed currency, with a unit, a sale price and end date, and a features list. Change many prices at once, copy, search and filter.
+- Currencies: naira is always the default. Choose which others visitors can switch to. Rates refresh daily from the free `currency-api` feed, or can be typed in. If the feed is unavailable, the last saved rates are used.
+- Quotations: priced in any listed currency, with discount and VAT, a printable sheet and a WhatsApp summary.
 - Projects: create, edit, publish/unpublish, delete, upload cover and gallery images.
 - Pages: create, edit SEO metadata, publish/unpublish, set navigation order and delete. Each page has sections, and each section has items with an image, text and optional link.
-- Settings: edit company identity/contact details and upload a logo.
-- Messages: view contact submissions, mark them read or unread, and delete them after re-entering the owner password.
+- Settings: company identity, contact details, opening hours, social links, announcement bar, quotation defaults and logo.
+- Messages: view contact submissions, mark them read or unread, track their stage, keep private notes, download them for Excel, and delete them after re-entering the owner password.
 - Audit log: the latest 200 recorded content and enquiry changes (read-only).
 
 All browser writes use the Supabase anon key and are constrained by RLS. Admin components are not a security boundary; the database policies and server-side `requireAdmin()` check are authoritative. Uploads are restricted to image types and size limits in the UI and Storage bucket policies.
@@ -80,4 +82,4 @@ All browser writes use the Supabase anon key and are constrained by RLS. Admin c
 
 ## Important limitations
 
-The standalone SPCK preview is local-only and does not share data with Supabase. The product editor has no field for the features list, and the built-in homepage banner text is set in `src/app/page.tsx` unless the Home page has a visible "hero" section, which replaces it. Review the deployed build and test the full owner workflow before announcing the site.
+The standalone SPCK preview is local-only and does not share data with Supabase. The built-in homepage banner text is set in `src/app/page.tsx` unless the Home page has a visible "hero" section, which replaces it. Review the deployed build and test the full owner workflow before announcing the site.

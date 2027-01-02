@@ -35,6 +35,19 @@ export async function markEnquiryRead(formData: FormData) {
   redirect("/admin/messages?status=updated");
 }
 
+/** Saves the follow-up stage and the owner's private notes, and marks the enquiry as read. */
+export async function updateEnquiry(formData: FormData) {
+  const parsed = z.object({ id: z.string().uuid(), status: z.enum(["New", "Contacted", "Quoted", "Won", "Lost"]), notes: z.string().max(5000) }).safeParse({
+    id: formData.get("id"), status: formData.get("status"), notes: formData.get("notes"),
+  });
+  if (!parsed.success) redirect("/admin/messages?status=invalid");
+  const { supabase } = await requireAdmin(true);
+  const { error } = await supabase.from("messages").update({ status: parsed.data.status, owner_notes: parsed.data.notes.trim() || null, is_read: true }).eq("id", parsed.data.id);
+  if (error) redirect("/admin/messages?status=error");
+  revalidatePath("/admin/messages");
+  redirect("/admin/messages?status=updated");
+}
+
 export async function deleteEnquiry(formData: FormData) {
   const parsed = z.object({ id: z.string().uuid(), password: z.string().min(1).max(256) }).safeParse({
     id: formData.get("id"), password: formData.get("password"),

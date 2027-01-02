@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { whatsappNumber } from "@/lib/phone";
+import { isWebLink, parseAnnouncement, SOCIALS } from "@/lib/site-settings";
 
 const DEFAULT_PRIMARY = "#10243a";
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
@@ -24,7 +26,9 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
     db.from("settings").select("key,value"),
   ]);
   const s = Object.fromEntries((settings || []).map(x => [x.key, x.value]));
-  const phone = String(s.whatsapp || "").replace(/\D/g, "");
+  const phone = whatsappNumber(s.whatsapp);
+  const announcement = parseAnnouncement(s.announcement);
+  const socials = SOCIALS.filter(x => isWebLink(s.social_links?.[x.key]));
 
   // Built-in pages are added only when the CMS has no page record for them, so nothing is listed twice.
   const builtIn = [
@@ -41,6 +45,9 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div style={themeVars(s.primary_color, s.accent_color)}>
+      {announcement.enabled && announcement.text && <div className="announcement">
+        {announcement.text}{isWebLink(announcement.link) && <> <a href={announcement.link}>Learn more</a></>}
+      </div>}
       <header className="nav"><div className="container navinner">
         <Link href="/" className="brand">
           {s.logo_url
@@ -55,6 +62,8 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
         <strong>{s.company_name || "Company Name"}</strong>
         <p>{s.address || "Company address"}</p>
         <p>{s.email || ""} {s.phone || ""}</p>
+        {s.business_hours && <p className="prose">{String(s.business_hours)}</p>}
+        {!!socials.length && <p className="social-links">{socials.map(x => <a key={x.key} href={s.social_links[x.key]} target="_blank" rel="noreferrer">{x.label}</a>)}</p>}
         <small>{s.footer_text || ""}</small>
       </div></footer>
       {phone && <a className="wa" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}

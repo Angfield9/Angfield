@@ -3,16 +3,18 @@ import { SiteShell } from "@/components/site-shell";
 import { PageSections } from "@/components/page-sections";
 import { ProjectGrid } from "@/components/project-grid";
 import { getPage, pageMetadata } from "@/lib/pages";
-import { getPriceFormatter } from "@/lib/price";
+import { Price } from "@/components/price";
+import { CurrencyPicker } from "@/components/currency-picker";
+import { getPricing } from "@/lib/price";
 import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 export const generateMetadata = () => pageMetadata("");
 
 export default async function Home() {
   const db = await createClient();
-  const [page, price, { data: projectSetting }, { data: featured }] = await Promise.all([
+  const [page, pricing, { data: projectSetting }, { data: featured }] = await Promise.all([
     getPage(""),
-    getPriceFormatter(),
+    getPricing(),
     db.from("settings").select("value").eq("key", "project_display_count").maybeSingle(),
     db.from("products").select("*").eq("is_published", true).eq("is_featured", true).order("sort_order").limit(8),
   ]);
@@ -34,13 +36,14 @@ export default async function Home() {
     </div></section>
     {!!featured?.length && <section className="section"><div className="container">
       <h2>Featured Products</h2>
+      <CurrencyPicker current={pricing.currency} options={pricing.options} />
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))" }}>
         {featured.map(p => <Link className="card" href={`/products/${p.slug}`} key={p.id}>
           {p.main_image && <img className="product-img" src={p.main_image} alt={p.name} />}
           <div style={{ padding: 18 }}>
             <h3>{p.name}</h3>
             <p className="muted">{p.short_description}</p>
-            <b>{price(p)}</b>
+            <Price product={p} pricing={pricing} />
           </div>
         </Link>)}
       </div>
